@@ -1,7 +1,6 @@
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.shortcuts import render
 from django.views import generic
-from django.views.generic import UpdateView, DeleteView
 
 from .models import Book, Author, BookInstance, Genre
 
@@ -9,24 +8,16 @@ def index(request):
     """
     Функция отображения для домашней страницы сайта.
     """
-    # Генерация "количеств" некоторых главных объектов
     num_books=Book.objects.all().count()
     num_instances=BookInstance.objects.all().count()
-    # Доступные книги (статус = 'a')
     num_instances_available=BookInstance.objects.filter(status__exact='a').count()
-    num_authors=Author.objects.count()  # Метод 'all()' применён по умолчанию.
-
+    num_authors=Author.objects.count()
     num_genres=Genre.objects.count()
     num_books_with_words = Book.objects.filter(title__iregex=r'\w+').count()
-
-    num_authors = Author.objects.count()  # The 'all()' is implied by default.
-
-    # Number of visits to this view, as counted in the session variable.
+    num_authors = Author.objects.count()
     num_visits = request.session.get('num_visits', 0)
     request.session['num_visits'] = num_visits + 1
 
-    # Отрисовка HTML-шаблона index.html с данными внутри
-    # переменной контекста context
     return render(
         request,
         'index.html',
@@ -47,6 +38,7 @@ class AuthorListView(generic.ListView):
 
 class AuthorDetailView(generic.DetailView):
     model = Author
+
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 
@@ -70,37 +62,27 @@ class AllBorrowedBooksListView(PermissionRequiredMixin, generic.ListView):
 
 
 from django.contrib.auth.decorators import permission_required
-
 from django.shortcuts import get_object_or_404
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 import datetime
-
 from .forms import RenewBookForm
 
 @permission_required('catalog.can_mark_returned')
 def renew_book_librarian(request, pk):
-    """
-    View function for renewing a specific BookInstance by librarian
-    """
+
     book_inst = get_object_or_404(BookInstance, pk=pk)
 
-    # If this is a POST request then process the Form data
     if request.method == 'POST':
 
-        # Create a form instance and populate it with data from the request (binding):
         form = RenewBookForm(request.POST)
 
-        # Check if the form is valid:
         if form.is_valid():
-            # process the data in form.cleaned_data as required (here we just write it to the model due_back field)
             book_inst.due_back = form.cleaned_data['renewal_date']
             book_inst.save()
 
-            # redirect to a new URL:
             return HttpResponseRedirect(reverse('all-borrowed') )
 
-    # If this is a GET (or any other method) create the default form.
     else:
         proposed_renewal_date = datetime.date.today() + datetime.timedelta(weeks=3)
         form = RenewBookForm(initial={'renewal_date': proposed_renewal_date,})
@@ -115,41 +97,37 @@ class AuthorCreate(CreateView):
     model = Author
     fields = '__all__'
     initial={'date_of_death':'12/10/2016',}
-    #template_name = 'catalog/author_form.html'
+
 
 class AuthorUpdate(UpdateView):
     model = Author
     fields = ['first_name','last_name','date_of_birth','date_of_death']
-    #template_name = 'catalog/author_form.html'
+
 
 class AuthorDelete(DeleteView):
     model = Author
     success_url = reverse_lazy('authors')
 
-from .forms import BookForm, BookDeleteForm
+from .forms import BookForm
 
 class BookCreate(CreateView):
     model = Book
     form_class = BookForm
-    template_name = 'catalog/book_form.html'  # Укажите имя шаблона
-    success_url = reverse_lazy('books') # перенаправление после успешного создания
-    # success_url = '/catalog/books/'  # Альтернативный вариант
+    template_name = 'catalog/book_form.html'
+    success_url = reverse_lazy('books')
 
 class BookUpdate(UpdateView):
     model = Book
     form_class = BookForm
-    template_name = 'catalog/book_form.html' # Укажите имя шаблона
+    template_name = 'catalog/book_form.html'
     success_url = reverse_lazy('books')
 
     def get_object(self, queryset=None):
-        """
-        Возвращает объект, который будет обработан формой.
-        """
         return get_object_or_404(Book, pk=self.kwargs['pk'])
 
 class BookDelete(DeleteView):
     model = Book
-    template_name = 'catalog/book_confirm_delete.html'  # Укажите имя шаблона
+    template_name = 'catalog/book_confirm_delete.html'
     success_url = reverse_lazy('books')
     permission_required = 'catalog.delete_book'
 
